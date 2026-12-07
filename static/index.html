@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ChurnGuard — Customer Churn Prediction</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#fff; --ink:#14181f; --muted:#5d6675; --line:#e3e6eb;
+    --brand:#2446d8; --brand-soft:#e9eefe; --high:#d33b3b; --high-soft:#fdecec;
+    --med:#c27a00; --med-soft:#fff4dd; --low:#1f8a4c; --low-soft:#e6f5ec;
+    --radius:12px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5}
+  header{background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+  .bar{max-width:1120px;margin:auto;display:flex;align-items:center;gap:24px;padding:14px 20px;flex-wrap:wrap}
+  .logo{font-weight:800;font-size:20px;letter-spacing:-.3px}
+  .logo span{color:var(--brand)}
+  nav{display:flex;gap:4px;flex-wrap:wrap}
+  nav button{border:0;background:none;padding:8px 14px;border-radius:8px;font:inherit;font-weight:600;color:var(--muted);cursor:pointer}
+  nav button.active{background:var(--brand-soft);color:var(--brand)}
+  .status{margin-left:auto;font-size:13px;color:var(--muted)}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#aaa;margin-right:6px}
+  main{max-width:1120px;margin:auto;padding:24px 20px 60px}
+  section{display:none} section.active{display:block}
+  h1{font-size:26px;margin:0 0 4px;letter-spacing:-.4px}
+  h2{font-size:18px;margin:0 0 12px}
+  .sub{color:var(--muted);margin:0 0 20px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:20px}
+  .grid2{display:grid;grid-template-columns:1.25fr 1fr;gap:20px;align-items:start}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+  @media(max-width:860px){.grid2,.grid3,.grid4{grid-template-columns:1fr}}
+  fieldset{border:0;padding:0;margin:0 0 18px}
+  legend{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:700;margin-bottom:8px}
+  .fields{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+  label{display:flex;flex-direction:column;font-size:13px;font-weight:600;gap:4px}
+  select,input{font:inherit;font-weight:400;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff}
+  select:focus,input:focus{outline:2px solid var(--brand);outline-offset:-1px}
+  .btn{background:var(--brand);color:#fff;border:0;border-radius:8px;padding:11px 18px;font:inherit;font-weight:700;cursor:pointer}
+  .btn:hover{filter:brightness(1.08)} .btn.ghost{background:var(--brand-soft);color:var(--brand)}
+  .row{display:flex;gap:10px;flex-wrap:wrap}
+  .result{position:sticky;top:80px}
+  .empty{color:var(--muted);text-align:center;padding:40px 10px}
+  .gauge{display:flex;align-items:center;gap:20px}
+  .ring{width:130px;height:130px;flex:none}
+  .pill{display:inline-block;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:700}
+  .High{background:var(--high-soft);color:var(--high)} .Medium{background:var(--med-soft);color:var(--med)} .Low{background:var(--low-soft);color:var(--low)}
+  ul.clean{list-style:none;padding:0;margin:0}
+  ul.clean li{padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+  ul.clean li:last-child{border:0}
+  .act{display:flex;justify-content:space-between;gap:10px;align-items:center}
+  .down{color:var(--low);font-weight:700;white-space:nowrap}
+  .kpi{font-size:28px;font-weight:800;letter-spacing:-.5px}
+  .kpi-l{font-size:13px;color:var(--muted)}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+  .hbar{display:flex;align-items:center;gap:10px;font-size:13px;margin:7px 0}
+  .hbar .name{width:150px;flex:none;color:var(--muted)}
+  .hbar .track{flex:1;background:#eef0f3;border-radius:4px;height:12px}
+  .hbar .fill{height:100%;border-radius:4px;background:var(--brand)}
+  .hbar .val{width:52px;text-align:right;font-variant-numeric:tabular-nums}
+  .drop{display:block;cursor:pointer;border:2px dashed var(--line);border-radius:var(--radius);padding:30px;text-align:center;color:var(--muted)}
+  .note{font-size:13px;color:var(--muted)}
+  .err{color:var(--high);font-weight:600}
+  .yes{color:var(--low);font-weight:700} .no{color:#9aa1ad}
+  .hero{background:linear-gradient(135deg,#2446d8,#4a2bb5);color:#fff;border-radius:var(--radius);padding:28px;margin-bottom:20px}
+  .hero h1{color:#fff} .hero p{opacity:.9;margin:6px 0 0;max-width:720px}
+  .tbl-wrap{overflow-x:auto}
+  .cm{display:grid;grid-template-columns:auto 1fr 1fr;gap:6px;font-size:13px;max-width:340px}
+  .cm div{padding:12px;border-radius:8px;text-align:center}
+  .cm .h{background:none;color:var(--muted);font-weight:700;padding:4px}
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="logo">Churn<span>Guard</span></div>
+    <nav>
+      <button class="active" data-tab="predict">Predict</button>
+      <button data-tab="batch">Batch scoring</button>
+      <button data-tab="model">Model performance</button>
+      <button data-tab="business">Business case</button>
+    </nav>
+    <div class="status"><span class="dot" id="dot"></span><span id="status">Connecting…</span></div>
+  </div>
+</header>
+
+<main>
+<!-- ============ PREDICT ============ -->
+<section id="predict" class="active">
+  <h1>Will this customer leave?</h1>
+  <p class="sub">Enter a customer's profile to get churn probability, the reasons behind it, and which retention offer lowers the risk most.</p>
+  <div class="grid2">
+    <form id="form" class="card">
+      <fieldset><legend>Customer</legend><div class="fields">
+        <label>Gender<select name="gender"><option>Female</option><option>Male</option></select></label>
+        <label>Senior citizen<select name="SeniorCitizen"><option value="0">No</option><option value="1">Yes</option></select></label>
+        <label>Partner<select name="Partner"><option>No</option><option>Yes</option></select></label>
+        <label>Dependents<select name="Dependents"><option>No</option><option>Yes</option></select></label>
+      </div></fieldset>
+      <fieldset><legend>Account</legend><div class="fields">
+        <label>Tenure (months)<input type="number" name="tenure" value="5" min="0" max="100" required></label>
+        <label>Contract<select name="Contract"><option>Month-to-month</option><option>One year</option><option>Two year</option></select></label>
+        <label>Monthly charges ($)<input type="number" name="MonthlyCharges" value="85" min="0" max="500" step="0.01" required></label>
+        <label>Paperless billing<select name="PaperlessBilling"><option>Yes</option><option>No</option></select></label>
+        <label style="grid-column:1/-1">Payment method<select name="PaymentMethod"><option>Electronic check</option><option>Mailed check</option><option>Bank transfer (automatic)</option><option>Credit card (automatic)</option></select></label>
+      </div></fieldset>
+      <fieldset><legend>Services</legend><div class="fields">
+        <label>Phone service<select name="PhoneService"><option>Yes</option><option>No</option></select></label>
+        <label>Multiple lines<select name="MultipleLines"><option>No</option><option>Yes</option><option>No phone service</option></select></label>
+        <label>Internet<select name="InternetService"><option>Fiber optic</option><option>DSL</option><option>No</option></select></label>
+        <label>Online security<select name="OnlineSecurity" class="net"><option>No</option><option>Yes</option></select></label>
+        <label>Online backup<select name="OnlineBackup" class="net"><option>No</option><option>Yes</option></select></label>
+        <label>Device protection<select name="DeviceProtection" class="net"><option>No</option><option>Yes</option></select></label>
+        <label>Tech support<select name="TechSupport" class="net"><option>No</option><option>Yes</option></select></label>
+        <label>Streaming TV<select name="StreamingTV" class="net"><option>No</option><option>Yes</option></select></label>
+        <label>Streaming movies<select name="StreamingMovies" class="net"><option>No</option><option>Yes</option></select></label>
+      </div></fieldset>
+      <div class="row">
+        <button class="btn" type="submit">Predict churn</button>
+        <button class="btn ghost" type="button" id="loyal">Try a loyal customer</button>
+        <button class="btn ghost" type="button" id="risky">Try a risky customer</button>
+      </div>
+    </form>
+
+    <div class="card result" id="result"><div class="empty">Fill in the form and press <b>Predict churn</b>.</div></div>
+  </div>
+</section>
+
+<!-- ============ BATCH ============ -->
+<section id="batch">
+  <h1>Score your whole customer base</h1>
+  <p class="sub">Upload a CSV with the same columns as the Telco dataset. Customers come back ranked by risk, so the retention team knows who to call first.</p>
+  <div class="card">
+    <label class="drop" id="drop">
+      <input type="file" id="file" accept=".csv" hidden>
+      <b>Click to choose a CSV</b> or drop it here<br>
+      <span class="note">Need a file? <a href="/static/sample_customers.csv" download>Download a 200-customer sample</a></span>
+    </label>
+    <div id="batchOut" style="margin-top:20px"></div>
+  </div>
+</section>
+
+<!-- ============ MODEL ============ -->
+<section id="model">
+  <h1>Model performance</h1>
+  <p class="sub" id="modelSub">Loading…</p>
+  <div class="grid4" id="kpis"></div>
+  <div class="grid2" style="margin-top:20px">
+    <div class="card"><h2>Model comparison (5-fold CV ROC-AUC)</h2><div id="cmp"></div>
+      <h2 style="margin-top:24px">Confusion matrix (test set)</h2><div id="cm"></div></div>
+    <div class="card"><h2>What drives churn (permutation importance)</h2><div id="imp"></div>
+      <h2 style="margin-top:24px">ROC curve</h2><div id="roc"></div></div>
+  </div>
+  <div class="card" style="margin-top:20px"><h2>Churn rate by segment</h2><div class="grid2" id="segs" style="grid-template-columns:1fr 1fr"></div></div>
+</section>
+
+<!-- ============ BUSINESS ============ -->
+<section id="business">
+  <div class="hero">
+    <h1>Keep customers before they leave</h1>
+    <p>ChurnGuard tells telecom and subscription businesses which customers are about to cancel, why, and which offer is most likely to keep them, so the retention budget goes to the right people.</p>
+  </div>
+
+  <div class="grid3">
+    <div class="card"><h2>The problem</h2><p class="note">In our data, 26.5% of customers left. Winning a new customer usually costs several times more than keeping an existing one, yet most small operators only find out a customer is unhappy after they cancel.</p></div>
+    <div class="card"><h2>Value proposition</h2><p class="note">A churn score for every customer, the reasons behind it in plain language, and a "what-if" simulator that shows which offer (contract, payment method, add-on) lowers risk most. No data science team needed.</p></div>
+    <div class="card"><h2>Who it's for</h2><p class="note">Small and mid-size telecom operators, ISPs, and subscription businesses (gyms, SaaS, streaming) in Egypt and MENA that can't afford enterprise analytics suites.</p></div>
+  </div>
+
+  <div class="card" style="margin-top:20px">
+    <h2>Competitor comparison</h2>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th></th><th>ChurnGuard</th><th>Salesforce Einstein</th><th>ChurnZero / Gainsight</th><th>Generic AutoML (e.g. Azure ML, Vertex AI)</th><th>Excel / manual reports</th></tr></thead>
+      <tbody>
+        <tr><td>Built for</td><td>SMB telecom &amp; subscriptions</td><td>Salesforce CRM users</td><td>B2B SaaS customer success</td><td>Data science teams</td><td>Anyone</td></tr>
+        <tr><td>Setup</td><td class="yes">Upload a CSV, minutes</td><td>Needs Salesforce + data setup</td><td>Integration project</td><td>Needs ML engineers</td><td class="yes">None</td></tr>
+        <tr><td>Explains why</td><td class="yes">Yes, plain language</td><td class="yes">Yes</td><td>Health scores</td><td>Technical only</td><td class="no">No</td></tr>
+        <tr><td>Suggests offers (what-if)</td><td class="yes">Yes</td><td>Partly</td><td>Playbooks</td><td class="no">No</td><td class="no">No</td></tr>
+        <tr><td>Price</td><td class="yes">Low, local pricing</td><td>Enterprise add-on</td><td>Enterprise pricing</td><td>Pay per compute + staff</td><td class="yes">Free</td></tr>
+        <tr><td>Arabic / local market</td><td class="yes">Planned</td><td>Limited</td><td class="no">No</td><td class="no">No</td><td>—</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">Positioning: simpler and cheaper than enterprise tools, smarter than spreadsheets.</p>
+  </div>
+
+  <div class="grid2" style="margin-top:20px">
+    <div class="card">
+      <h2>Business model</h2>
+      <table>
+        <tr><th>Plan</th><th>For</th><th>Includes</th></tr>
+        <tr><td><b>Free</b></td><td>Trying it out</td><td>Up to 500 customers / month, single predictions</td></tr>
+        <tr><td><b>Pro</b></td><td>Small operators</td><td>Up to 20k customers, batch scoring, CSV export, retention suggestions</td></tr>
+        <tr><td><b>Enterprise</b></td><td>Larger telecoms</td><td>API access, model retrained on their own data, CRM integration, on-premise option</td></tr>
+      </table>
+      <p class="note" style="margin-top:12px"><b>Extra revenue:</b> one-time setup and retraining on the client's own data, and a success fee tied to customers retained.</p>
+    </div>
+    <div class="card">
+      <h2>Sustainability &amp; impact</h2>
+      <ul class="clean">
+        <li>Retaining customers costs less marketing spend and less paper/SIM/hardware churn than acquiring new ones.</li>
+        <li>Lightweight model (Random Forest), runs on a small CPU server: low hosting cost and energy use, no GPU.</li>
+        <li>Targeted offers replace blanket discounts, so the company spends less to keep the same customers.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:20px">
+    <h2>Limitations (stated honestly)</h2>
+    <ul class="clean">
+      <li><b>Public, US-based dataset.</b> Trained on the IBM Telco dataset (7,043 customers). Results for an Egyptian operator need retraining on that operator's own data.</li>
+      <li><b>Moderate accuracy.</b> ROC-AUC ≈ 0.84. About 6 in 10 churners are caught and about 4 in 10 flagged customers would have stayed anyway.</li>
+      <li><b>Snapshot data.</b> No usage history, complaints, or call-center logs, which are usually strong churn signals.</li>
+      <li><b>What-if is correlation, not causation.</b> "Switch to a 1-year contract" lowers the predicted score, but the real effect of an offer should be confirmed with an A/B test.</li>
+      <li><b>Model drift.</b> Prices and competitors change; the model needs periodic retraining and monitoring.</li>
+      <li><b>Privacy.</b> Customer data is sensitive; a production version needs authentication, encryption, and data-protection compliance.</li>
+    </ul>
+  </div>
+</section>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+const pct = x => (x*100).toFixed(1) + '%';
+const money = x => '$' + Number(x).toLocaleString(undefined,{maximumFractionDigits:0});
+
+// tabs
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('active', x === b));
+  document.querySelectorAll('section').forEach(s => s.classList.toggle('active', s.id === b.dataset.tab));
+  if (b.dataset.tab === 'model') loadMetrics();
+});
+
+// health
+fetch('/api/health').then(r => r.json()).then(h => {
+  $('#dot').style.background = 'var(--low)'; $('#status').textContent = 'Model online · ' + h.model;
+}).catch(() => { $('#dot').style.background = 'var(--high)'; $('#status').textContent = 'API offline'; });
+
+// keep internet add-ons consistent
+const form = $('#form');
+function syncInternet(){
+  const none = form.InternetService.value === 'No';
+  form.querySelectorAll('.net').forEach(sel => {
+    let opt = [...sel.options].find(o => o.value === 'No internet service');
+    if (none) { if (!opt) sel.add(new Option('No internet service')); sel.value = 'No internet service'; sel.disabled = true; }
+    else { if (opt) opt.remove(); sel.disabled = false; }
+  });
+  const noPhone = form.PhoneService.value === 'No';
+  let o = [...form.MultipleLines.options].find(o => o.value === 'No phone service');
+  if (noPhone) { form.MultipleLines.value = 'No phone service'; form.MultipleLines.disabled = true; }
+  else { form.MultipleLines.disabled = false; if (form.MultipleLines.value === 'No phone service') form.MultipleLines.value = 'No'; }
+}
+form.InternetService.onchange = syncInternet; form.PhoneService.onchange = syncInternet;
+
+function fill(v){ for (const [k,val] of Object.entries(v)) form[k].value = val; syncInternet(); form.requestSubmit(); }
+$('#loyal').onclick = () => fill({tenure:60,Contract:'Two year',MonthlyCharges:65,PaymentMethod:'Credit card (automatic)',InternetService:'DSL',OnlineSecurity:'Yes',TechSupport:'Yes',Partner:'Yes',Dependents:'Yes'});
+$('#risky').onclick = () => fill({tenure:3,Contract:'Month-to-month',MonthlyCharges:95,PaymentMethod:'Electronic check',InternetService:'Fiber optic',OnlineSecurity:'No',TechSupport:'No',Partner:'No',Dependents:'No'});
+
+function ring(p, level){
+  const c = {High:'var(--high)',Medium:'var(--med)',Low:'var(--low)'}[level];
+  const r = 54, L = 2*Math.PI*r;
+  return `<svg class="ring" viewBox="0 0 130 130"><circle cx="65" cy="65" r="${r}" fill="none" stroke="#eef0f3" stroke-width="12"/>
+  <circle cx="65" cy="65" r="${r}" fill="none" stroke="${c}" stroke-width="12" stroke-linecap="round"
+   stroke-dasharray="${L*p} ${L}" transform="rotate(-90 65 65)"/>
+  <text x="65" y="70" text-anchor="middle" font-size="24" font-weight="800" fill="#14181f">${Math.round(p*100)}%</text></svg>`;
+}
+
+form.onsubmit = async e => {
+  e.preventDefault();
+  const data = {};
+  form.querySelectorAll('select,input').forEach(el => data[el.name] = el.value);
+  data.SeniorCitizen = +data.SeniorCitizen; data.tenure = +data.tenure; data.MonthlyCharges = +data.MonthlyCharges;
+  $('#result').innerHTML = '<div class="empty">Scoring…</div>';
+  try {
+    const r = await fetch('/api/predict', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)});
+    if (!r.ok) throw new Error((await r.json()).detail?.[0]?.msg || r.statusText);
+    const d = await r.json();
+    const recs = d.recommendations.length ? d.recommendations.map(a =>
+      `<li class="act"><span>${a.action}</span><span class="down">↓ ${(a.reduction*100).toFixed(1)} pts → ${pct(a.new_probability)}</span></li>`).join('')
+      : '<li class="note">No retention action needed; this customer already has the low-risk setup.</li>';
+    $('#result').innerHTML = `
+      <div class="gauge">${ring(d.churn_probability, d.risk_level)}
+        <div><span class="pill ${d.risk_level}">${d.risk_level} risk</span>
+        <div class="kpi" style="margin-top:6px">${d.will_churn ? 'Likely to churn' : 'Likely to stay'}</div>
+        <div class="kpi-l">Revenue at risk (12 mo): <b>${money(d.revenue_at_risk_12m)}</b></div></div></div>
+      <h2 style="margin-top:20px">Why</h2>
+      <ul class="clean">${d.drivers.map(x => `<li>${x}</li>`).join('') || '<li class="note">No major risk factors.</li>'}</ul>
+      <h2 style="margin-top:20px">Best retention actions</h2>
+      <ul class="clean">${recs}</ul>
+      <p class="note" style="margin-top:12px">Decision threshold ${pct(d.threshold)} (tuned for best F1). "What-if" results are model estimates, not guaranteed outcomes.</p>`;
+  } catch (err) { $('#result').innerHTML = `<p class="err">Error: ${err.message}</p>`; }
+};
+syncInternet();
+
+// batch
+const drop = $('#drop');
+['dragover','dragenter'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.style.borderColor = 'var(--brand)'; }));
+drop.addEventListener('dragleave', () => drop.style.borderColor = '');
+drop.addEventListener('drop', e => { e.preventDefault(); drop.style.borderColor=''; if (e.dataTransfer.files[0]) upload(e.dataTransfer.files[0]); });
+$('#file').onchange = e => e.target.files[0] && upload(e.target.files[0]);
+let lastBatch = null;
+
+async function upload(file){
+  $('#batchOut').innerHTML = '<p class="note">Scoring ' + file.name + '…</p>';
+  const fd = new FormData(); fd.append('file', file);
+  try {
+    const r = await fetch('/api/predict/batch', {method:'POST', body:fd});
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail);
+    lastBatch = d.customers;
+    const s = d.summary;
+    $('#batchOut').innerHTML = `
+      <div class="grid4">
+        <div class="card"><div class="kpi">${s.customers}</div><div class="kpi-l">customers scored</div></div>
+        <div class="card"><div class="kpi" style="color:var(--high)">${s.high_risk}</div><div class="kpi-l">high risk</div></div>
+        <div class="card"><div class="kpi">${s.expected_churners}</div><div class="kpi-l">expected churners</div></div>
+        <div class="card"><div class="kpi">${money(s.revenue_at_risk_12m)}</div><div class="kpi-l">revenue at risk (12 mo)</div></div>
+      </div>
+      <div class="row" style="margin:16px 0"><button class="btn ghost" onclick="exportCsv()">Export ranked list (CSV)</button></div>
+      <div class="tbl-wrap"><table><thead><tr><th>#</th><th>Customer</th><th>Churn prob.</th><th>Risk</th><th>Contract</th><th>Tenure</th><th>Monthly</th><th>Revenue at risk</th></tr></thead>
+      <tbody>${d.customers.slice(0,50).map((c,i) => `<tr><td>${i+1}</td><td>${c.customerID}</td><td>${pct(c.churn_probability)}</td>
+        <td><span class="pill ${c.risk_level}">${c.risk_level}</span></td><td>${c.Contract}</td><td>${c.tenure} mo</td>
+        <td>${money(c.MonthlyCharges)}</td><td>${money(c.revenue_at_risk_12m)}</td></tr>`).join('')}</tbody></table></div>
+      <p class="note">Showing top 50 by risk. Export to get all rows.</p>`;
+  } catch (err) { $('#batchOut').innerHTML = `<p class="err">Error: ${err.message}</p>`; }
+}
+function exportCsv(){
+  const cols = Object.keys(lastBatch[0]);
+  const csv = [cols.join(','), ...lastBatch.map(r => cols.map(c => r[c]).join(','))].join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+  a.download = 'churn_ranked.csv'; a.click();
+}
+
+// metrics
+let metricsLoaded = false;
+async function loadMetrics(){
+  if (metricsLoaded) return;
+  const m = await (await fetch('/api/metrics')).json(); metricsLoaded = true;
+  const t = m.test;
+  $('#modelSub').textContent = `Best model: ${m.best_model}, trained on ${m.dataset.train_rows.toLocaleString()} customers and tested on ${m.dataset.test_rows.toLocaleString()} unseen customers (churn rate ${pct(m.dataset.churn_rate)}).`;
+  $('#kpis').innerHTML = [['ROC-AUC',t.roc_auc.toFixed(3)],['Recall (churners caught)',pct(t.recall)],['Precision',pct(t.precision)],['F1 score',t.f1.toFixed(3)]]
+    .map(([l,v]) => `<div class="card"><div class="kpi">${v}</div><div class="kpi-l">${l}</div></div>`).join('');
+  const bars = (rows, max, fmt, nameW = 150) => rows.map(r => `<div class="hbar"><span class="name" style="width:${nameW}px">${r[0]}</span><span class="track"><span class="fill" style="display:block;width:${r[1]/max*100}%"></span></span><span class="val">${fmt(r[1])}</span></div>`).join('');
+  $('#cmp').innerHTML = bars(m.comparison.map(c => [c.model, c.cv_auc_mean]), 1, v => v.toFixed(3))
+    + '<p class="note">All three models score within 0.002 of each other; Random Forest was chosen as the highest mean.</p>';
+  const fi = m.feature_importance.filter(f => f.importance > 0).slice(0,8);
+  $('#imp').innerHTML = bars(fi.map(f => [f.feature, f.importance]), fi[0].importance, v => v.toFixed(3))
+    + '<p class="note">Drop in ROC-AUC when a feature is shuffled: higher means the model relies on it more.</p>';
+  const [[tn,fp],[fn,tp]] = t.confusion_matrix;
+  $('#cm').innerHTML = `<div class="cm"><div class="h"></div><div class="h">Pred: stay</div><div class="h">Pred: churn</div>
+    <div class="h">Actual: stay</div><div style="background:var(--low-soft)">${tn}</div><div style="background:var(--med-soft)">${fp}</div>
+    <div class="h">Actual: churn</div><div style="background:var(--high-soft)">${fn}</div><div style="background:var(--low-soft)">${tp}</div></div>`;
+  const pts = m.roc_curve.fpr.map((x,i) => `${30 + x*240},${250 - m.roc_curve.tpr[i]*230}`).join(' ');
+  $('#roc').innerHTML = `<svg viewBox="0 0 290 280" style="width:100%;max-width:340px">
+    <line x1="30" y1="250" x2="270" y2="250" stroke="#ccc"/><line x1="30" y1="20" x2="30" y2="250" stroke="#ccc"/>
+    <line x1="30" y1="250" x2="270" y2="20" stroke="#ccc" stroke-dasharray="4"/>
+    <polyline points="${pts}" fill="none" stroke="var(--brand)" stroke-width="3"/>
+    <text x="150" y="272" font-size="11" text-anchor="middle" fill="#5d6675">False positive rate</text>
+    <text x="12" y="135" font-size="11" text-anchor="middle" fill="#5d6675" transform="rotate(-90 12 135)">True positive rate</text>
+    <text x="180" y="200" font-size="13" font-weight="700" fill="var(--brand)">AUC = ${t.roc_auc.toFixed(3)}</text></svg>`;
+  const order = ['0-6 months','7-12 months','1-2 years','2-4 years','4+ years'];
+  m.segments.TenureGroup.sort((a,b) => order.indexOf(a.segment) - order.indexOf(b.segment));
+  $('#segs').innerHTML = Object.entries(m.segments).map(([k, rows]) =>
+    `<div><h2 style="font-size:14px">${k}</h2>${bars(rows.map(r => [r.segment, r.churn_rate]), 0.6, pct, 190)}</div>`).join('');
+}
+</script>
+</body>
+</html>
